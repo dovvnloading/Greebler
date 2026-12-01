@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { type Download, expect, type Locator, type Page, type TestInfo, test } from '@playwright/test';
 import { unzipSync } from 'fflate';
 import { type AssetProject, createPart, parseAssetProject, serializeAssetProject } from '../../src/modeling/project';
-import { createGenerationRecipe, getGenerationRecipeId } from '../../src/recipes';
+import { createGenerationRecipe, generationParamsFromRecipe, getGenerationRecipeId } from '../../src/recipes';
 
 const { validateBytes } = createRequire(import.meta.url)('gltf-validator') as {
   validateBytes(
@@ -458,7 +458,7 @@ test('late project reads cannot discard newer model edits, history or material c
 
   const incoming: AssetProject = {
     document: { ...source.document, name: 'Delayed project' },
-    recipe: createGenerationRecipe({ ...source.recipe.params, seed: 38519 }, source.recipe.version),
+    recipe: createGenerationRecipe({ ...generationParamsFromRecipe(source.recipe), seed: 38519 }, source.recipe.version),
   };
   const picker = page.getByLabel('Load asset project', { exact: true });
   const studio = page.getByRole('region', { name: 'Modeling studio', exact: true });
