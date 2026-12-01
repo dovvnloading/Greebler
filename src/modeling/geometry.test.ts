@@ -208,6 +208,32 @@ describe('parametric production meshes', () => {
     scene.dispose();
   });
 
+  it('keeps array and mirror instance IDs unique for all valid part IDs', () => {
+    const document = createAssetDocument();
+    document.parts = [
+      {
+        ...createPart('box', 'panel'),
+        mirror: 'x',
+        repeat: { count: 2, axis: 'z', spacing: 1 },
+      },
+      createPart('box', 'panel-mirror'),
+    ];
+    const scene = buildAssetScene(document);
+    try {
+      expect(scene.instances).toHaveLength(5);
+      expect(new Set(scene.instances.map((instance) => instance.id)).size).toBe(5);
+      expect(scene.instances.map((instance) => instance.id)).toEqual([
+        'panel.original.0',
+        'panel.mirror.0',
+        'panel.original.1',
+        'panel.mirror.1',
+        'panel-mirror.original.0',
+      ]);
+    } finally {
+      scene.dispose();
+    }
+  });
+
   it('retains disposal ownership when a StrictMode cleanup is followed by buffer reuse', () => {
     const scene = buildAssetScene(createAssetDocument());
     const geometry = scene.instances[0].geometry;

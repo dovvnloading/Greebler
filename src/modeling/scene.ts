@@ -67,7 +67,8 @@ export function buildAssetScene(source: AssetDocument): AssetScene {
             new Vector3(1, 1, 1),
           );
           instances.push({
-            id: `${part.id}${mirrored ? '-mirror' : ''}-${i}`,
+            // A dot cannot occur in a validated part ID; separate the instance suffix unambiguously.
+            id: `${part.id}.${mirrored ? 'mirror' : 'original'}.${i}`,
             partId: part.id,
             name: `${part.name}${part.repeat.count > 1 ? ` ${i + 1}` : ''}${mirrored ? ' mirrored' : ''}`,
             geometry: selected,
