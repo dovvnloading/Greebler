@@ -705,17 +705,20 @@ export function ModelWorkspace({
     importRequest.current++;
     dispatch(action);
   }, []);
-  const edit = useCallback((next: AssetDocument, group?: string) => {
-    try {
-      const valid = validateAssetDocument(next);
-      dispatchDocument({ type: 'edit', document: valid, group, time: performance.now() });
-      setError('');
-      return true;
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Could not apply this edit.');
-      return false;
-    }
-  }, [dispatchDocument]);
+  const edit = useCallback(
+    (next: AssetDocument, group?: string) => {
+      try {
+        const valid = validateAssetDocument(next);
+        dispatchDocument({ type: 'edit', document: valid, group, time: performance.now() });
+        setError('');
+        return true;
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : 'Could not apply this edit.');
+        return false;
+      }
+    },
+    [dispatchDocument],
+  );
   function updatePart(id: string, patch: Partial<AssetPart>, group?: string) {
     edit(
       {
