@@ -50,7 +50,7 @@ import type { CompletedMaterial } from '../export/materialMaps';
 import { describeExport } from '../export/materialMaps';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { Dialog } from '../workspace/Dialog';
-import { assetHistory, type AssetHistory } from './history';
+import { assetHistory, type AssetAction, type AssetHistory } from './history';
 import {
   ASSET_LIMITS,
   createAssetDocument,
@@ -661,6 +661,7 @@ export function ModelWorkspace({
   const capture = useRef<(() => Promise<Blob>) | null>(null);
   const input = useRef<HTMLInputElement>(null);
   const importRequest = useRef(0);
+  const importRecipe = useRef(recipe);
   const active = useRef(true);
   const part = document.parts.find((candidate) => candidate.id === selected) ?? null;
   const result = useMemo(() => {
@@ -673,6 +674,13 @@ export function ModelWorkspace({
   const asset = result.scene;
   useEffect(() => () => asset?.dispose(), [asset]);
   useLayoutEffect(() => onHistoryChange(history), [history, onHistoryChange]);
+  // The portable project owns both the assembly and its material recipe.
+  useLayoutEffect(() => {
+    if (importRecipe.current !== recipe) {
+      importRequest.current++;
+      importRecipe.current = recipe;
+    }
+  }, [recipe]);
   useEffect(() => {
     active.current = true;
     return () => {
@@ -692,17 +700,22 @@ export function ModelWorkspace({
     if (selected && !document.parts.some((candidate) => candidate.id === selected)) setSelected(null);
   }, [document, selected]);
 
+  // A pending file read must not discard a later model edit or history action.
+  const dispatchDocument = useCallback((action: AssetAction) => {
+    importRequest.current++;
+    dispatch(action);
+  }, []);
   const edit = useCallback((next: AssetDocument, group?: string) => {
     try {
       const valid = validateAssetDocument(next);
-      dispatch({ type: 'edit', document: valid, group, time: performance.now() });
+      dispatchDocument({ type: 'edit', document: valid, group, time: performance.now() });
       setError('');
       return true;
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not apply this edit.');
       return false;
     }
-  }, []);
+  }, [dispatchDocument]);
   function updatePart(id: string, patch: Partial<AssetPart>, group?: string) {
     edit(
       {
@@ -763,11 +776,12 @@ export function ModelWorkspace({
     const request = ++importRequest.current;
     try {
       if (file.size > ASSET_LIMITS.fileBytes) throw new Error('An asset project must be smaller than 1 MiB.');
-      const project = parseAssetProject(await file.text());
+      const text = await file.text();
       if (!active.current || request !== importRequest.current) return;
+      const project = parseAssetProject(text);
       // A project replaces both source documents. Start a fresh model history so
       // undo cannot accidentally pair pre-import geometry with the new material.
-      dispatch({ type: 'open', document: project.document });
+      dispatchDocument({ type: 'open', document: project.document });
       onRecipeChange(project.recipe);
       setSelected(project.document.parts[0]?.id ?? null);
       setView((previous) => ({ frame: previous.frame + 1, axis: 'perspective' }));
@@ -810,7 +824,7 @@ export function ModelWorkspace({
           input.current?.click();
         } else if (!field && (key === 'z' || key === 'y')) {
           event.preventDefault();
-          dispatch({ type: key === 'y' || event.shiftKey ? 'redo' : 'undo' });
+          dispatchDocument({ type: key === 'y' || event.shiftKey ? 'redo' : 'undo' });
         } else if (!field && key === 'd') {
           event.preventDefault();
           duplicate();
@@ -1091,7 +1105,7 @@ export function ModelWorkspace({
             aria-label="Undo"
             title="Undo model edit"
             disabled={!history.past.length}
-            onClick={() => dispatch({ type: 'undo' })}
+            onClick={() => dispatchDocument({ type: 'undo' })}
           >
             <Undo2 size={15} />
           </button>
@@ -1101,7 +1115,7 @@ export function ModelWorkspace({
             aria-label="Redo"
             title="Redo model edit"
             disabled={!history.future.length}
-            onClick={() => dispatch({ type: 'redo' })}
+            onClick={() => dispatchDocument({ type: 'redo' })}
           >
             <Redo2 size={15} />
           </button>

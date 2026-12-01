@@ -436,3 +436,84 @@ test('exports the authored assembly as a valid GLB and a self-contained OBJ pack
     expect(png[24]).toBe(map === 'height' ? 16 : 8);
   }
 });
+
+test('late project reads cannot discard newer model edits, history or material changes', async ({ page }) => {
+  test.setTimeout(120_000);
+  await page.addInitScript(() => {
+    const read = File.prototype.text;
+    File.prototype.text = async function () {
+      if (!this.name.startsWith('delayed-')) return read.call(this);
+      const text = await read.call(this);
+      return new Promise<string>((resolve) => {
+        window.addEventListener('release-project-read', () => resolve(text), { once: true });
+        document.documentElement.dataset.projectReadPending = 'true';
+      });
+    };
+  });
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await page.goto('/');
+  await page.getByRole('button', { name: 'Model workspace', exact: true }).click();
+  const source = fixture();
+  await openProject(page, source);
+
+  const incoming: AssetProject = {
+    document: { ...source.document, name: 'Delayed project' },
+    recipe: createGenerationRecipe({ ...source.recipe.params, seed: 38519 }, source.recipe.version),
+  };
+  const picker = page.getByLabel('Load asset project', { exact: true });
+  const studio = page.getByRole('region', { name: 'Modeling studio', exact: true });
+  const name = studio.getByLabel('Asset name', { exact: true });
+  const undo = studio.getByRole('button', { name: 'Undo', exact: true });
+  const redo = studio.getByRole('button', { name: 'Redo', exact: true });
+  const bytes = Buffer.from(serializeAssetProject(incoming.document, incoming.recipe));
+  const startImport = async (buffer = bytes) => {
+    await picker.setInputFiles({ name: 'delayed-project.greebler.json', mimeType: 'application/json', buffer });
+    await expect(page.locator('html')).toHaveAttribute('data-project-read-pending', 'true');
+  };
+  const releaseImport = async () => {
+    await page.evaluate(async () => {
+      delete document.documentElement.dataset.projectReadPending;
+      window.dispatchEvent(new Event('release-project-read'));
+      await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    });
+  };
+  const rename = async (value: string) => {
+    await name.fill(value);
+    await name.press('Enter');
+    await expect(name).toHaveValue(value);
+  };
+
+  await startImport();
+  await rename('Kept assembly');
+  await releaseImport();
+  expect(await saveProject(page)).toEqual({ ...source, document: { ...source.document, name: 'Kept assembly' } });
+
+  await startImport();
+  await undo.click();
+  await releaseImport();
+  await expect(name).toHaveValue(source.document.name);
+  await expect(redo).toBeEnabled();
+
+  await startImport();
+  await redo.click();
+  await releaseImport();
+  await expect(name).toHaveValue('Kept assembly');
+
+  await startImport(Buffer.from('{invalid'));
+  await rename('Newest assembly');
+  await releaseImport();
+  await expect(studio.getByRole('alert').filter({ hasText: 'Invalid asset JSON' })).toHaveCount(0);
+
+  await startImport();
+  await page.getByLabel('Bake resolution', { exact: true }).selectOption('512');
+  await releaseImport();
+  const kept = await saveProject(page);
+  expect(kept.document.name).toBe('Newest assembly');
+  expect(kept.recipe.params).toMatchObject({ resolution: 512, seed: source.recipe.params.seed });
+
+  await startImport();
+  await releaseImport();
+  await expect(name).toHaveValue(incoming.document.name);
+  expect(await saveProject(page)).toEqual(incoming);
+  await expect(undo).toBeDisabled();
+});
