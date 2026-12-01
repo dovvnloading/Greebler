@@ -456,9 +456,10 @@ test('late project reads cannot discard newer model edits, history or material c
   const source = fixture();
   await openProject(page, source);
 
+  const incomingParams = generationParamsFromRecipe(source.recipe);
   const incoming: AssetProject = {
     document: { ...source.document, name: 'Delayed project' },
-    recipe: createGenerationRecipe({ ...generationParamsFromRecipe(source.recipe), seed: 38519 }, source.recipe.version),
+    recipe: createGenerationRecipe({ ...incomingParams, seed: 38519 }, source.recipe.version),
   };
   const picker = page.getByLabel('Load asset project', { exact: true });
   const studio = page.getByRole('region', { name: 'Modeling studio', exact: true });
