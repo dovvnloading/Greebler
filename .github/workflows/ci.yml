@@ -84,7 +84,10 @@ jobs:
         run: npm test
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: |
+          # Playwright invokes apt itself, so configure retries before it runs.
+          printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/80-greebler-retries > /dev/null
+          npx playwright install --with-deps chromium
 
       - name: Check relief export before the full browser suite
         run: npm run test:browser -- tests/browser/reliefMesh.spec.ts
@@ -120,10 +123,11 @@ jobs:
         run: npm ci
       - name: Install asset bake and DCC runtimes
         run: |
+          # Apply the same retry policy to Playwright's apt calls and Blender.
+          printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/80-greebler-retries > /dev/null
           npx playwright install --with-deps chromium
-          # Refresh package indexes and retry transient mirror/download errors.
-          sudo apt-get -o Acquire::Retries=5 update
-          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 -o Acquire::https::Timeout=30 install -y blender python3-numpy
+          sudo apt-get update
+          sudo apt-get install -y blender python3-numpy
       - name: Build actual source projects and verify Blender imports
         run: |
           npm run build:assets -- --out test-results/dcc examples/assets/service-module.greebler.json examples/assets/reactor-core.greebler.json

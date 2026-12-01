@@ -409,6 +409,7 @@ export default function App() {
             <span className="sr-only">Bake resolution</span>
             <select
               id="resolution-select"
+              aria-label="Bake resolution"
               value={resolution}
               title="Bake resolution"
               onChange={(e) =>

@@ -264,6 +264,11 @@ test('primitive tools create editable source parts instead of only changing the 
     const name = page.getByLabel('Part name', { exact: true });
     await name.fill(`Authored ${kind}`);
     await name.press('Enter');
+    await expect(
+      page
+        .getByRole('region', { name: 'Assembly parts', exact: true })
+        .getByRole('button', { name: `Authored ${kind}`, exact: true }),
+    ).toHaveAttribute('aria-pressed', 'true');
   }
   const authored = await saveProject(page);
   expect(authored.document.parts).toHaveLength(7);

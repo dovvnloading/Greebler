@@ -137,7 +137,7 @@ function NumericField({
 }) {
   const [draft, setDraft] = useState(String(value));
   const discard = useRef(false);
-  useEffect(() => setDraft(String(Number(value.toFixed(5)))), [value]);
+  useLayoutEffect(() => setDraft(String(Number(value.toFixed(5)))), [value]);
   function commit() {
     if (discard.current) {
       discard.current = false;
@@ -199,7 +199,7 @@ function TextField({
   className?: string;
 }) {
   const [draft, setDraft] = useState(value);
-  useEffect(() => setDraft(value), [value]);
+  useLayoutEffect(() => setDraft(value), [value]);
   return (
     <input
       className={className}
@@ -981,6 +981,7 @@ export function ModelWorkspace({
       </div>
       {part ? (
         <PartInspector
+          key={part.id}
           part={part}
           onChange={(patch, group) => updatePart(part.id, patch, group)}
           onDuplicate={duplicate}
