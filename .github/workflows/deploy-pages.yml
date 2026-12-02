@@ -48,7 +48,10 @@ jobs:
         run: npm test
 
       - name: Install Playwright browser
-        run: npx playwright install --with-deps chromium
+        run: |
+          # Playwright invokes apt itself, so configure retries before it runs.
+          printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' 'Acquire::https::Timeout "30";' | sudo tee /etc/apt/apt.conf.d/80-greebler-retries > /dev/null
+          npx playwright install --with-deps chromium
 
       - name: Browser smoke tests
         run: npm run test:browser
